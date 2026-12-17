@@ -1,0 +1,3 @@
+# Tests: CHECK/REQUIRE macros expand to branches, so cognitive complexity is not meaningful here.
+InheritParentConfig: true
+Checks: '-readability-function-cognitive-complexity'

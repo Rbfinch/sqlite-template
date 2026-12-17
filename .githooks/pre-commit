@@ -1,0 +1,33 @@
+#!/bin/sh
+# Pre-commit gate for sqlite-template: clang-format, clang-tidy and lint.
+#
+# Enabled by `make hooks` (git config core.hooksPath .githooks); cloud sessions enable it
+# automatically through .claude/settings.json. The checks read the working-tree copy of
+# each staged file, so stage whole files (partial staging is not checked separately).
+# Bypass only in an emergency: git commit --no-verify
+set -eu
+
+staged=$(git diff --cached --name-only --diff-filter=ACMR -- '*.c' '*.h')
+if [ -z "$staged" ]; then
+    exit 0
+fi
+# Only lint files that still exist in the working tree.
+files=""
+for f in $staged; do
+    if [ -f "$f" ]; then
+        files="$files $f"
+    fi
+done
+if [ -z "$files" ]; then
+    exit 0
+fi
+
+fail() {
+    printf '\npre-commit: %s failed.\n  Fix: %s\n  Then stage the changes and commit again.\n' "$1" "$2" >&2
+    exit 1
+}
+
+printf 'pre-commit: checking%s\n' "$files"
+make --no-print-directory fmt-check HOOK_FILES="$files" || fail "clang-format" "make fmt   (or /fmt)"
+make --no-print-directory tidy HOOK_FILES="$files" || fail "clang-tidy" "fix the reported code   (/lint tidy to rerun)"
+make --no-print-directory cppcheck lint-asserts lint-banned || fail "lint" "fix the reported code   (/lint to rerun)"
